@@ -1,0 +1,23 @@
+name: ci
+on:
+  push: {branches: [main]}
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with: {persist-credentials: false}
+      - run: python3 -m unittest discover -s tests
+      - name: a real scan of an old image finds known-exploited vulnerabilities
+        env:
+          TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+        run: |
+          set +e
+          docker run --rm -v "$PWD:/w:ro" -w /w --entrypoint sh "$TRIVY_IMAGE" -c \
+            'apk add -q python3 curl && python3 -B kevcheck.py nginx:1.25.1 --fail'
+          code=$?
+          echo "exit code $code"
+          test "$code" = 1
